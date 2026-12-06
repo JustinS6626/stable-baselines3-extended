@@ -26,6 +26,8 @@ class Monitor(gym.Wrapper[ObsType, ActType, ObsType, ActType]):
     :param info_keywords: extra information to log, from the information return of env.step()
     :param override_existing: appends to file if ``filename`` exists, otherwise
         override existing files (default)
+    :param min_format: restricts row output by results_writer to the first three columns
+        in order to prevent pandas ParseError resulting from some rows being entered incorrectly
     """
 
     EXT = "monitor.csv"
@@ -38,6 +40,7 @@ class Monitor(gym.Wrapper[ObsType, ActType, ObsType, ActType]):
         reset_keywords: tuple[str, ...] = (),
         info_keywords: tuple[str, ...] = (),
         override_existing: bool = True,
+        min_format : bool = False,
     ):
         super().__init__(env=env)
         self.t_start = time.time()
@@ -49,6 +52,7 @@ class Monitor(gym.Wrapper[ObsType, ActType, ObsType, ActType]):
                 header={"t_start": self.t_start, "env_id": str(env_id)},
                 extra_keys=reset_keywords + info_keywords,
                 override_existing=override_existing,
+                min_format=min_format
             )
 
         self.reset_keywords = reset_keywords
@@ -56,6 +60,7 @@ class Monitor(gym.Wrapper[ObsType, ActType, ObsType, ActType]):
         self.allow_early_resets = allow_early_resets
         self.rewards: list[float] = []
         self.needs_reset = True
+        self.min_format = min_format
         self.episode_returns: list[float] = []
         self.episode_lengths: list[int] = []
         self.episode_times: list[float] = []
@@ -100,8 +105,9 @@ class Monitor(gym.Wrapper[ObsType, ActType, ObsType, ActType]):
             ep_rew = sum(self.rewards)
             ep_len = len(self.rewards)
             ep_info = {"r": round(ep_rew, 6), "l": ep_len, "t": round(time.time() - self.t_start, 6)}
-            for key in self.info_keywords:
-                ep_info[key] = info[key]
+            if self.min_format == False:
+                for key in self.info_keywords:
+                    ep_info[key] = info[key]
             self.episode_returns.append(ep_rew)
             self.episode_lengths.append(ep_len)
             self.episode_times.append(time.time() - self.t_start)
@@ -172,6 +178,8 @@ class ResultsWriter:
         ``reset_keywords`` and ``info_keywords``
     :param override_existing: appends to file if ``filename`` exists, otherwise
         override existing files (default)
+    :param min_format: restricts row output by results_writer to the first three columns
+        in order to prevent pandas ParseError resulting from some rows being entered incorrectly
     """
 
     def __init__(
@@ -180,6 +188,7 @@ class ResultsWriter:
         header: dict[str, float | str] | None = None,
         extra_keys: tuple[str, ...] = (),
         override_existing: bool = True,
+        min_format: bool = False,
     ):
         if header is None:
             header = {}
@@ -195,7 +204,10 @@ class ResultsWriter:
         mode = "w" if override_existing else "a"
         # Prevent newline issue on Windows, see GH issue #692
         self.file_handler = open(filename, f"{mode}t", newline="\n")
-        self.logger = csv.DictWriter(self.file_handler, fieldnames=("r", "l", "t", *extra_keys))
+        if min_format:
+            self.logger = csv.DictWriter(self.file_handler, fieldnames=("r", "l", "t"))
+        else:
+            self.logger = csv.DictWriter(self.file_handler, fieldnames=("r", "l", "t", *extra_keys))
         if override_existing:
             self.file_handler.write(f"#{json.dumps(header)}\n")
             self.logger.writeheader()
