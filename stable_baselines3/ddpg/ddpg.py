@@ -48,6 +48,8 @@ class DDPG(TD3):
         Note: it is only used when ``replay_buffer_class`` is ``None``, and is not supported for Dict
         observation spaces yet. When passing a custom ``replay_buffer_class``, configure it directly
         with ``replay_buffer_kwargs={"n_steps": ..., "gamma": ...}`` instead.
+    :param min_data_format: restricts row output by results_writer to the first three columns
+        in order to prevent pandas ParseError resulting from some rows being entered incorrectly
     :param policy_kwargs: additional arguments to be passed to the policy on creation. See :ref:`ddpg_policies`
     :param verbose: Verbosity level: 0 for no output, 1 for info messages (such as device or wrappers used), 2 for
         debug messages
@@ -75,6 +77,7 @@ class DDPG(TD3):
         optimize_memory_usage: bool = False,
         n_steps: int = 1,
         tensorboard_log: str | None = None,
+        min_data_format: bool = False,
         policy_kwargs: dict[str, Any] | None = None,
         verbose: int = 0,
         seed: int | None = None,
@@ -99,6 +102,7 @@ class DDPG(TD3):
             n_steps=n_steps,
             policy_kwargs=policy_kwargs,
             tensorboard_log=tensorboard_log,
+            min_data_format=min_data_format,
             verbose=verbose,
             device=device,
             seed=seed,
