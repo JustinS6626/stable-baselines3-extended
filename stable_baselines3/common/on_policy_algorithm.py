@@ -43,6 +43,8 @@ class OnPolicyAlgorithm(BaseAlgorithm):
     :param stats_window_size: Window size for the rollout logging, specifying the number of episodes to average
         the reported success rate, mean episode length, and mean reward over
     :param tensorboard_log: the log location for tensorboard (if None, no logging)
+    :param min_data_format: restricts row output by results_writer to the first three columns
+        in order to prevent pandas ParseError resulting from some rows being entered incorrectly
     :param monitor_wrapper: When creating an environment, whether to wrap it
         or not in a Monitor wrapper.
     :param policy_kwargs: additional arguments to be passed to the policy on creation
@@ -75,6 +77,7 @@ class OnPolicyAlgorithm(BaseAlgorithm):
         rollout_buffer_kwargs: dict[str, Any] | None = None,
         stats_window_size: int = 100,
         tensorboard_log: str | None = None,
+        min_data_format: bool = False,
         monitor_wrapper: bool = True,
         policy_kwargs: dict[str, Any] | None = None,
         verbose: int = 0,
@@ -93,6 +96,7 @@ class OnPolicyAlgorithm(BaseAlgorithm):
             use_sde=use_sde,
             sde_sample_freq=sde_sample_freq,
             support_multi_env=True,
+             min_data_format=min_data_format,
             monitor_wrapper=monitor_wrapper,
             seed=seed,
             stats_window_size=stats_window_size,
