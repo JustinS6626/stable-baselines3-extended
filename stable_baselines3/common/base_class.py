@@ -84,6 +84,8 @@ class BaseAlgorithm(ABC):
         if it is not possible.
     :param support_multi_env: Whether the algorithm supports training
         with multiple environments (as in A2C)
+    :param min_data_format: restricts row output by results_writer to the first three columns
+        in order to prevent pandas ParseError resulting from some rows being entered incorrectly
     :param monitor_wrapper: When creating an environment, whether to wrap it
         or not in a Monitor wrapper.
     :param seed: Seed for the pseudo random generators
@@ -114,6 +116,7 @@ class BaseAlgorithm(ABC):
         verbose: int = 0,
         device: th.device | str = "auto",
         support_multi_env: bool = False,
+        min_data_format: bool = False,
         monitor_wrapper: bool = True,
         seed: int | None = None,
         use_sde: bool = False,
@@ -167,7 +170,7 @@ class BaseAlgorithm(ABC):
         # Create and wrap the env if needed
         if env is not None:
             env = maybe_make_env(env, self.verbose)
-            env = self._wrap_env(env, self.verbose, monitor_wrapper)
+            env = self._wrap_env(env, self.verbose, monitor_wrapper, min_format=min_data_format)
 
             self.observation_space = env.observation_space
             self.action_space = env.action_space
@@ -201,7 +204,7 @@ class BaseAlgorithm(ABC):
                 ), "Continuous action space must have a finite lower and upper bound"
 
     @staticmethod
-    def _wrap_env(env: GymEnv, verbose: int = 0, monitor_wrapper: bool = True) -> VecEnv:
+    def _wrap_env(env: GymEnv, verbose: int = 0, monitor_wrapper: bool = True, min_format=False) -> VecEnv:
         """ "
         Wrap environment with the appropriate wrappers if needed.
         For instance, to have a vectorized environment
@@ -210,6 +213,8 @@ class BaseAlgorithm(ABC):
         :param env:
         :param verbose: Verbosity level: 0 for no output, 1 for indicating wrappers used
         :param monitor_wrapper: Whether to wrap the env in a ``Monitor`` when possible.
+        :param min_format: restricts row output by results_writer to the first three columns
+            in order to prevent pandas ParseError resulting from some rows being entered incorrectly
         :return: The wrapped environment.
         """
         if not isinstance(env, VecEnv):
@@ -218,7 +223,7 @@ class BaseAlgorithm(ABC):
             if not is_wrapped(env, Monitor) and monitor_wrapper:
                 if verbose >= 1:
                     print("Wrapping the env with a `Monitor` wrapper")
-                env = Monitor(env)
+                env = Monitor(env, min_format=min_format)
             if verbose >= 1:
                 print("Wrapping the env in a DummyVecEnv.")
             env = DummyVecEnv([lambda: env])  # type: ignore[list-item, return-value]
