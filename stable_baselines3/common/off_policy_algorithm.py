@@ -66,6 +66,8 @@ class OffPolicyAlgorithm(BaseAlgorithm):
         if it is not possible.
     :param support_multi_env: Whether the algorithm supports training
         with multiple environments (as in A2C)
+    :param min_data_format: restricts row output by results_writer to the first three columns
+        in order to prevent pandas ParseError resulting from some rows being entered incorrectly
     :param monitor_wrapper: When creating an environment, whether to wrap it
         or not in a Monitor wrapper.
     :param seed: Seed for the pseudo random generators
@@ -101,6 +103,7 @@ class OffPolicyAlgorithm(BaseAlgorithm):
         policy_kwargs: dict[str, Any] | None = None,
         stats_window_size: int = 100,
         tensorboard_log: str | None = None,
+        min_data_format: bool = False,
         verbose: int = 0,
         device: th.device | str = "auto",
         support_multi_env: bool = False,
@@ -122,6 +125,7 @@ class OffPolicyAlgorithm(BaseAlgorithm):
             verbose=verbose,
             device=device,
             support_multi_env=support_multi_env,
+            min_data_format=min_data_format,
             monitor_wrapper=monitor_wrapper,
             seed=seed,
             use_sde=use_sde,
