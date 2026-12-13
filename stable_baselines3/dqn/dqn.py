@@ -191,7 +191,17 @@ class DQN(OffPolicyAlgorithm):
         self.exploration_rate = self.exploration_schedule(self._current_progress_remaining)
         self.logger.record("rollout/exploration_rate", self.exploration_rate)
 
-    def train(self, gradient_steps: int, batch_size: int = 100) -> None:
+    def train(
+        self,
+        gradient_steps: int,
+        batch_size: int = 100,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
+    ) -> None:
         # Switch to train mode (this affects batch norm / dropout)
         self.policy.set_training_mode(True)
         # Update learning rate according to schedule
@@ -220,8 +230,19 @@ class DQN(OffPolicyAlgorithm):
             # Retrieve the q-values for the actions from the replay buffer
             current_q_values = th.gather(current_q_values, dim=1, index=replay_data.actions.long())
 
-            # Compute Huber loss (less sensitive to outliers)
-            loss = F.smooth_l1_loss(current_q_values, target_q_values)
+            # Compute Smooth l1 loss by default
+            if loss_fn == "binary_cross_entropy":
+                loss = F.binary_cross_entropy(current_q_values, target_q_values, weight=weight, reduction=reduction)
+            elif loss_fn == "binary_cross_entropy_with_logits":
+                loss = F.binary_cross_entropy_with_logits(current_q_values, target_q_values, weight=weight, reduction=reduction, pos_weight=pos_weight)
+            elif loss_fn == "l1_loss":
+                value_loss = F.l1_loss(current_q_values, target_q_values, weight=weight, reduction=reduction)
+            elif loss_fn == "huber_loss":
+                value_loss = F.huber_loss(current_q_values, target_q_values, reduction=reduction, delta=delta, weight=weight)
+            elif loss_fn == "mse_loss":
+                value_loss = F.mse_loss(current_q_values, target_q_values, reduction=reduction, weight=weight)
+            else:
+                loss = F.smooth_l1_loss(current_q_values, target_q_values)
             losses.append(loss.item())
 
             # Optimize the policy
@@ -275,6 +296,12 @@ class DQN(OffPolicyAlgorithm):
         tb_log_name: str = "DQN",
         reset_num_timesteps: bool = True,
         progress_bar: bool = False,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
     ) -> SelfDQN:
         return super().learn(
             total_timesteps=total_timesteps,
@@ -283,6 +310,12 @@ class DQN(OffPolicyAlgorithm):
             tb_log_name=tb_log_name,
             reset_num_timesteps=reset_num_timesteps,
             progress_bar=progress_bar,
+            loss_fn=loss_fn,
+            reduction=reduction,
+            beta=beta,
+            delta=delta,
+            weight=weight,
+            pos_weight=pos_weight
         )
 
     def _excluded_save_params(self) -> list[str]:
