@@ -185,9 +185,32 @@ class PPO(OnPolicyAlgorithm):
 
             self.clip_range_vf = FloatSchedule(self.clip_range_vf)
 
-    def train(self) -> None:
+    def train(
+        self,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
+    ) -> None:
         """
         Update policy using the currently gathered rollout buffer.
+        param loss: the loss function selection for value_loss,
+            mse_loss selected by default, other options include
+            'binary_cross_entropy', 'binary_cross_entropy_with_logits',
+            'l1_loss', 'huber_loss', and 'smooth_l1_loss'.
+        param reduction: reduction setting for all available loss
+            'mean' by default, other options are 'none' and 'sum.
+        param beta: beta parameter for smooth_l1_loss function,
+            1.0 by default.
+        param delta: delta parameter for huber_loss function,
+            1.0 by default.
+        param weight: weight parameter for all loss functions
+            except smooth_l1_loss, None by default.
+        param pos_weight: pos_weight parameter for
+            binary_cross_entropy_with_logits loss function,
+            None by default.
         """
         # Switch to train mode (this affects batch norm / dropout)
         self.policy.set_training_mode(True)
@@ -245,7 +268,18 @@ class PPO(OnPolicyAlgorithm):
                         values - rollout_data.old_values, -clip_range_vf, clip_range_vf
                     )
                 # Value loss using the TD(gae_lambda) target
-                value_loss = F.mse_loss(rollout_data.returns, values_pred)
+                if loss_fn == "binary_cross_entropy":
+                    value_loss = F.binary_cross_entropy(rollout_data.returns, values_pred, weight=weight, reduction=reduction)
+                elif loss_fn == "binary_cross_entropy_with_logits":
+                    value_loss = F.binary_cross_entropy_with_logits(rollout_data.returns, values_pred, weight=weight, reduction=reduction, pos_weight=pos_weight)
+                elif loss_fn == "l1_loss":
+                    value_loss = F.l1_loss(rollout_data.returns, values_pred, weight=weight, reduction=reduction)
+                elif loss_fn == "huber_loss":
+                    value_loss = F.huber_loss(rollout_data.returns, values_pred, reduction=reduction, delta=delta, weight=weight)
+                elif loss_fn == "smooth_l1_loss":
+                    value_loss = F.smooth_l1_loss(rollout_data.returns, values_pred, reduction=reduction, beta=beta)
+                else:
+                    value_loss = F.mse_loss(rollout_data.returns, values_pred, reduction=reduction, weight=weight)
                 value_losses.append(value_loss.item())
 
                 # Entropy loss favor exploration
@@ -311,6 +345,12 @@ class PPO(OnPolicyAlgorithm):
         tb_log_name: str = "PPO",
         reset_num_timesteps: bool = True,
         progress_bar: bool = False,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
     ) -> SelfPPO:
         return super().learn(
             total_timesteps=total_timesteps,
@@ -319,4 +359,10 @@ class PPO(OnPolicyAlgorithm):
             tb_log_name=tb_log_name,
             reset_num_timesteps=reset_num_timesteps,
             progress_bar=progress_bar,
+            loss_fn=loss_fn,
+            reduction=reduction,
+            beta=beta,
+            delta=delta,
+            weight=weight,
+            pos_weight=pos_weight
         )
