@@ -271,7 +271,15 @@ class OnPolicyAlgorithm(BaseAlgorithm):
 
         return True
 
-    def train(self) -> None:
+    def train(
+        self,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
+    ) -> None:
         """
         Consume current rollout data and update policy parameters.
         Implemented by individual algorithms.
@@ -309,6 +317,12 @@ class OnPolicyAlgorithm(BaseAlgorithm):
         tb_log_name: str = "OnPolicyAlgorithm",
         reset_num_timesteps: bool = True,
         progress_bar: bool = False,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
     ) -> SelfOnPolicyAlgorithm:
         iteration = 0
 
@@ -338,7 +352,7 @@ class OnPolicyAlgorithm(BaseAlgorithm):
                 assert self.ep_info_buffer is not None
                 self.dump_logs(iteration)
 
-            self.train()
+            self.train(loss_fn=loss_fn, reduction=reduction, beta=beta, delta=delta, weight=weight, pos_weight=pos_weight)
 
         callback.on_training_end()
 

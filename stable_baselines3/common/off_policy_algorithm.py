@@ -333,6 +333,12 @@ class OffPolicyAlgorithm(BaseAlgorithm):
         tb_log_name: str = "run",
         reset_num_timesteps: bool = True,
         progress_bar: bool = False,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
     ) -> SelfOffPolicyAlgorithm:
         total_timesteps, callback = self._setup_learn(
             total_timesteps,
@@ -367,13 +373,23 @@ class OffPolicyAlgorithm(BaseAlgorithm):
                 gradient_steps = self.gradient_steps if self.gradient_steps >= 0 else rollout.episode_timesteps
                 # Special case when the user passes `gradient_steps=0`
                 if gradient_steps > 0:
-                    self.train(batch_size=self.batch_size, gradient_steps=gradient_steps)
+                    self.train(batch_size=self.batch_size, gradient_steps=gradient_steps, loss_fn=loss_fn, reduction=reduction, beta=beta, delta=delta, weight=weight, pos_weight=pos_weight)
 
         callback.on_training_end()
 
         return self
 
-    def train(self, gradient_steps: int, batch_size: int) -> None:
+    def train(
+        self,
+        gradient_steps: int,
+        batch_size: int,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
+    ) -> None:
         """
         Sample the replay buffer and do the updates
         (gradient descent and update target networks)
