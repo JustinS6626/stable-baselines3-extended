@@ -206,7 +206,17 @@ class SAC(OffPolicyAlgorithm):
         self.critic = self.policy.critic
         self.critic_target = self.policy.critic_target
 
-    def train(self, gradient_steps: int, batch_size: int = 64) -> None:
+    def train(
+        self,
+        gradient_steps: int,
+        batch_size: int = 64,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
+    ) -> None:
         # Switch to train mode (this affects batch norm / dropout)
         self.policy.set_training_mode(True)
         # Update optimizers learning rate
@@ -271,7 +281,18 @@ class SAC(OffPolicyAlgorithm):
             current_q_values = self.critic(replay_data.observations, replay_data.actions)
 
             # Compute critic loss
-            critic_loss = 0.5 * sum(F.mse_loss(current_q, target_q_values) for current_q in current_q_values)
+            if loss_fn == "binary_cross_entropy":
+                critic_loss = 0.5 * sum(F.binary_cross_entropy(current_q, target_q_values, weight=weight, reduction=reduction) for current_q in current_q_values)
+            elif loss_fn == "binary_cross_entropy_with_logits":
+                critic_loss = 0.5 * sum(F.binary_cross_entropy_with_logits(current_q, target_q_values, weight=weight, reduction=reduction, pos_weight=pos_weight) for current_q in current_q_values)
+            elif loss_fn == "l1_loss":
+                critic_loss = 0.5 * sum(F.l1_loss(current_q, target_q_values, weight=weight, reduction=reduction) for current_q in current_q_values)
+            elif loss_fn == "huber_loss":
+                critic_loss = 0.5 * sum(F.huber_loss(current_q, target_q_values, reduction=reduction, delta=delta, weight=weight) for current_q in current_q_values)
+            elif loss_fn == "smooth_l1_loss":
+                critic_loss = 0.5 * sum(F.smooth_l1_loss(current_q, target_q_values, reduction=reduction, beta=beta) for current_q in current_q_values)
+            else:
+                critic_loss = 0.5 * sum(F.mse_loss(current_q, target_q_values, reduction=reduction, weight=weight) for current_q in current_q_values)
             assert isinstance(critic_loss, th.Tensor)  # for type checker
             critic_losses.append(critic_loss.item())  # type: ignore[union-attr]
 
@@ -316,6 +337,12 @@ class SAC(OffPolicyAlgorithm):
         tb_log_name: str = "SAC",
         reset_num_timesteps: bool = True,
         progress_bar: bool = False,
+        loss_fn: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
     ) -> SelfSAC:
         return super().learn(
             total_timesteps=total_timesteps,
@@ -324,6 +351,12 @@ class SAC(OffPolicyAlgorithm):
             tb_log_name=tb_log_name,
             reset_num_timesteps=reset_num_timesteps,
             progress_bar=progress_bar,
+            loss_fn=loss_fn,
+            reduction=reduction,
+            beta=beta,
+            delta=delta,
+            weight=weight,
+            pos_weight=pos_weight
         )
 
     def _excluded_save_params(self) -> list[str]:
