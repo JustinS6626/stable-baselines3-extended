@@ -161,7 +161,17 @@ class TD3(OffPolicyAlgorithm):
         self.critic = self.policy.critic
         self.critic_target = self.policy.critic_target
 
-    def train(self, gradient_steps: int, batch_size: int = 100) -> None:
+    def train(
+        self,
+        gradient_steps: int,
+        batch_size: int = 100,
+        loss: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
+    ) -> None:
         # Switch to train mode (this affects batch norm / dropout)
         self.policy.set_training_mode(True)
 
@@ -191,7 +201,18 @@ class TD3(OffPolicyAlgorithm):
             current_q_values = self.critic(replay_data.observations, replay_data.actions)
 
             # Compute critic loss
-            critic_loss = sum(F.mse_loss(current_q, target_q_values) for current_q in current_q_values)
+            if loss == "binary_cross_entropy":
+                critic_loss = sum(F.binary_cross_entropy(current_q, target_q_values, weight=weight, reduction=reduction) for current_q in current_q_values)
+            elif loss == "binary_cross_entropy_with_logits":
+                critic_loss = sum(F.binary_cross_entropy_with_logits(current_q, target_q_values, weight=weight, reduction=reduction, pos_weight=pos_weight) for current_q in current_q_values)
+            elif loss == "l1_loss":
+                critic_loss = sum(F.l1_loss(current_q, target_q_values, weight=weight, reduction=reduction) for current_q in current_q_values)
+            elif loss == "huber_loss":
+                critic_loss = sum(F.huber_loss(current_q, target_q_values, reduction=reduction, delta=delta, weight=weight) for current_q in current_q_values)
+            elif loss == "smooth_l1_loss":
+                critic_loss = sum(F.smooth_l1_loss(current_q, target_q_values, reduction=reduction, beta=beta) for current_q in current_q_values)
+            else:
+                critic_loss = sum(F.mse_loss(current_q, target_q_values, reduction=reduction, weight=weight) for current_q in current_q_values)
             assert isinstance(critic_loss, th.Tensor)
             critic_losses.append(critic_loss.item())
 
@@ -230,6 +251,12 @@ class TD3(OffPolicyAlgorithm):
         tb_log_name: str = "TD3",
         reset_num_timesteps: bool = True,
         progress_bar: bool = False,
+        loss: str | None = None,
+        reduction: str = 'mean',
+        beta: float = 1.0,
+        delta: float = 1.0,
+        weight: th.Tensor | None = None,
+        pos_weight: th.Tensor | None
     ) -> SelfTD3:
         return super().learn(
             total_timesteps=total_timesteps,
@@ -238,6 +265,12 @@ class TD3(OffPolicyAlgorithm):
             tb_log_name=tb_log_name,
             reset_num_timesteps=reset_num_timesteps,
             progress_bar=progress_bar,
+            loss=loss,
+            reduction=reduction,
+            beta=beta,
+            delta=delta,
+            weight=weight,
+            pos_weight=pos_weight
         )
 
     def _excluded_save_params(self) -> list[str]:
